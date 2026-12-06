@@ -96,4 +96,11 @@ CREATE TABLE IF NOT EXISTS quality_run_rules (
     rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
     PRIMARY KEY (run_id, rule_code)
 );
+-- Preserve the prior run history when upgrading databases created before run-rule tracking.
+INSERT INTO quality_run_rules (run_id, rule_code)
+SELECT DISTINCT f.run_id, f.rule_code
+FROM quality_findings AS f
+JOIN quality_runs AS r ON r.run_id = f.run_id
+WHERE r.status = 'completed'
+ON CONFLICT (run_id, rule_code) DO NOTHING;
 ALTER TABLE quality_findings DROP CONSTRAINT IF EXISTS quality_findings_run_id_listing_id_rule_code_key;

@@ -1,6 +1,7 @@
 """Command-line entry point."""
 
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich import print
@@ -49,8 +50,8 @@ def seed() -> None:
 
 @app.command("run")
 def run(
-    rule: list[str] = typer.Option(None, "--rule", help="Rule code to execute; repeatable."),
-    category: str = typer.Option(None, "--category", help="Limit execution to a category code."),
+    rule: Annotated[list[str] | None, typer.Option("--rule", help="Rule code to execute; repeatable.")] = None,
+    category: Annotated[str | None, typer.Option("--category", help="Limit execution to a category code.")] = None,
 ) -> None:
     """Execute all enabled rules or a selected rule/category scope."""
     with connect() as connection:
