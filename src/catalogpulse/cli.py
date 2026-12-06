@@ -9,6 +9,7 @@ from rich.table import Table
 from catalogpulse.db import connect
 
 app = typer.Typer(help="Inspect marketplace catalog quality data.")
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @app.command()
@@ -30,15 +31,20 @@ def check() -> None:
 
 @app.command()
 def init() -> None:
-    """Apply the initial database schema."""
-    schema_path = Path(__file__).resolve().parents[2] / "database" / "schema.sql"
-    if not schema_path.exists():
-        raise typer.BadParameter(f"Schema file not found: {schema_path}")
-
-    sql = schema_path.read_text(encoding="utf-8")
+    """Create the initial database schema."""
+    sql = (ROOT / "database" / "schema.sql").read_text(encoding="utf-8")
     with connect() as connection:
         connection.execute(sql)
     print("[green]Database schema applied.[/green]")
+
+
+@app.command()
+def seed() -> None:
+    """Insert the small, deterministic synthetic starter dataset."""
+    sql = (ROOT / "database" / "seed.sql").read_text(encoding="utf-8")
+    with connect() as connection:
+        connection.execute(sql)
+    print("[green]Synthetic starter data loaded.[/green]")
 
 
 if __name__ == "__main__":
