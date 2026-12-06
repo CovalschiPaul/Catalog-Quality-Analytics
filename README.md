@@ -6,37 +6,82 @@ CatalogPulse is a portfolio project for inspecting product-catalog data, applyin
 
 ## Project status
 
-The repository is being built from a clean starting point. The first milestone establishes a reproducible PostgreSQL foundation and a small, testable validation workflow. Features will be documented only after they are implemented and tested.
+**Milestone 0.1 — database foundation**
 
-## Goals
+The repository currently contains a PostgreSQL schema, deterministic starter records, a Python CLI, local Docker configuration, and an initial CI workflow. The quality-rule execution engine is not implemented yet.
 
-- Model listings, categories, marketplaces, and product attributes in PostgreSQL.
-- Define transparent, category-aware data-quality rules.
-- Run a selected subset of rules or the full rule catalogue.
-- Preserve validation runs and finding history.
-- Provide useful summaries for data-quality investigation.
-- Test behavior with deterministic synthetic fixtures.
-
-## Planned architecture
+## Current structure
 
 ```text
-CatalogPulse
-├── database/       PostgreSQL schema, seed data, and rule SQL
-├── src/catalogpulse/  CLI and application services
-├── tests/          Unit and integration tests
-├── scripts/        Local development utilities
-└── docs/           Architecture and data dictionary
+.
+├── .github/workflows/ci.yml
+├── database/
+│   ├── schema.sql
+│   └── seed.sql
+├── docs/
+│   └── architecture.md
+├── src/catalogpulse/
+│   ├── cli.py
+│   ├── config.py
+│   └── db.py
+├── tests/
+├── docker-compose.yml
+├── pyproject.toml
+└── README.md
 ```
 
 ## Requirements
 
 - Python 3.11+
-- PostgreSQL 15+
-- Docker Compose (recommended for local PostgreSQL)
+- Docker Desktop or Docker Engine with Compose
 
-## Quick start
+## Run locally
 
-Setup instructions will be added with the first runnable database milestone.
+Create a virtual environment, install dependencies, and start PostgreSQL:
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+python -m pip install -e ".[dev]"
+docker compose up -d db
+```
+
+Copy `.env.example` to `.env`, then set `DATABASE_URL`. In PowerShell, load it for the current terminal session:
+
+```powershell
+$env:DATABASE_URL = "postgresql://catalogpulse:catalogpulse@localhost:5432/catalogpulse"
+```
+
+Then run:
+
+```bash
+catalogpulse check
+catalogpulse init
+catalogpulse seed
+```
+
+The `init` and `seed` commands are safe to rerun: the schema uses `IF NOT EXISTS`, and seed inserts use conflict handling.
+
+## Development checks
+
+```bash
+pytest
+ruff check .
+```
+
+## Planned capabilities
+
+- Category-aware required-attribute rules.
+- Selective execution by rule or category.
+- Run-level audit records and finding lifecycle tracking.
+- Historical attribute snapshots and change detection.
+- Reproducible performance benchmarks with query-plan evidence.
+
+These are roadmap items, not claims about the current implementation.
 
 ## Data and privacy
 
