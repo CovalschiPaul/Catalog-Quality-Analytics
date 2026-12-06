@@ -10,6 +10,9 @@ CatalogPulse is a portfolio project for inspecting product-catalog data, applyin
 - Human-readable SQL definitions stored with rule metadata in PostgreSQL.
 - Full-catalogue execution, selective execution by rule code, and category-scoped execution.
 - Persisted run records and findings linked to the exact run that detected them.
+- Finding lifecycle events: new, continuing, resolved, and reappearing.
+- Per-run rule execution records, so skipped rules are never incorrectly marked resolved.
+- Per-rule transaction advisory locks to serialize concurrent comparisons.
 - Deterministic synthetic listings containing both compliant and intentionally incomplete records.
 - PostgreSQL integration tests in local development and GitHub Actions.
 
@@ -65,26 +68,43 @@ Run a selected rule (repeat `--rule` to select more than one):
 catalogpulse run --rule REQ-APPAREL-ATTRIBUTES
 ```
 
-Each execution creates a row in `quality_runs`. Findings reference that `run_id`, the affected listing, the rule, and the missing attribute. A completed run with no findings is still persisted.
+Every execution creates a row in `quality_runs`. The `quality_run_rules` table records which rules actually ran. Findings reference the run, affected listing, rule, missing attribute, and lifecycle status.
+
+## Finding lifecycle
+
+Each rule is compared with its previous **completed execution**, rather than simply the immediately preceding global run. This matters when runs are selective: an electronics rule skipped by an apparel-only run is not treated as having passed.
+
+| Status | Meaning |
+|---|---|
+| `new` | Finding has not appeared in the previous execution history for that rule. |
+| `continuing` | Finding was active in the previous execution of that rule. |
+| `resolved` | Finding was active previously but is absent now. |
+| `reappearing` | Finding was previously resolved and has returned. |
+
+Each run stores a lifecycle event for every currently active finding and for every finding newly resolved in that run. Historical rows are retained; they are not overwritten. A per-rule PostgreSQL transaction advisory lock serializes concurrent executions of the same rule so comparisons cannot race against the same predecessor.
 
 ## Inspect results with SQL
+
+Latest lifecycle events:
+
+```sql
+SELECT
+    f.run_id,
+    l.external_listing_id,
+    f.rule_code,
+    f.observed_value AS missing_attribute,
+    f.lifecycle_status
+FROM quality_findings AS f
+JOIN listings AS l ON l.listing_id = f.listing_id
+ORDER BY f.run_id DESC, l.external_listing_id;
+```
+
+Run history and execution scope:
 
 ```sql
 SELECT run_id, started_at, completed_at, status, scope
 FROM quality_runs
 ORDER BY run_id DESC;
-
-SELECT
-    f.run_id,
-    l.external_listing_id,
-    c.category_code,
-    r.rule_name,
-    f.observed_value AS missing_attribute
-FROM quality_findings AS f
-JOIN listings AS l ON l.listing_id = f.listing_id
-JOIN categories AS c ON c.category_id = l.category_id
-JOIN quality_rules AS r ON r.rule_code = f.rule_code
-ORDER BY f.run_id, l.external_listing_id;
 ```
 
 ## Development checks

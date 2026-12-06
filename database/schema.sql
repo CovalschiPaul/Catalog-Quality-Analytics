@@ -60,12 +60,21 @@ CREATE TABLE IF NOT EXISTS quality_runs (
     error_message TEXT
 );
 
+-- A rule is compared only with its previous completed execution.
+CREATE TABLE IF NOT EXISTS quality_run_rules (
+    run_id BIGINT NOT NULL REFERENCES quality_runs(run_id) ON DELETE CASCADE,
+    rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
+    PRIMARY KEY (run_id, rule_code)
+);
+
 CREATE TABLE IF NOT EXISTS quality_findings (
     finding_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     run_id BIGINT NOT NULL REFERENCES quality_runs(run_id) ON DELETE CASCADE,
     listing_id BIGINT NOT NULL REFERENCES listings(listing_id),
     rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
     observed_value TEXT,
+    lifecycle_status TEXT NOT NULL DEFAULT 'new'
+        CHECK (lifecycle_status IN ('new', 'continuing', 'resolved', 'reappearing')),
     detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (run_id, listing_id, rule_code, observed_value)
 );
@@ -76,7 +85,15 @@ CREATE INDEX IF NOT EXISTS idx_findings_listing
     ON quality_findings (listing_id);
 CREATE INDEX IF NOT EXISTS idx_quality_rules_category_enabled
     ON quality_rules (category_code, is_enabled);
+CREATE INDEX IF NOT EXISTS idx_findings_lifecycle
+    ON quality_findings (lifecycle_status, run_id);
 
--- Upgrade databases created by the initial foundation schema.
+-- Safe upgrades for databases created by earlier CatalogPulse versions.
 ALTER TABLE quality_rules ADD COLUMN IF NOT EXISTS sql_definition TEXT;
+ALTER TABLE quality_findings ADD COLUMN IF NOT EXISTS lifecycle_status TEXT NOT NULL DEFAULT 'new';
+CREATE TABLE IF NOT EXISTS quality_run_rules (
+    run_id BIGINT NOT NULL REFERENCES quality_runs(run_id) ON DELETE CASCADE,
+    rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
+    PRIMARY KEY (run_id, rule_code)
+);
 ALTER TABLE quality_findings DROP CONSTRAINT IF EXISTS quality_findings_run_id_listing_id_rule_code_key;
