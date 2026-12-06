@@ -42,7 +42,6 @@ FROM (VALUES
     ('SYN-2002', 'brand', 'Field & Form'),
     ('SYN-2002', 'product_type', 'Shirt'),
     ('SYN-2002', 'material', 'Linen'),
-    ('SYN-2002', 'size', 'L'),
     ('SYN-3001', 'brand', 'Hearthline'),
     ('SYN-3001', 'product_type', 'Mug'),
     ('SYN-3001', 'material', 'Ceramic'),
