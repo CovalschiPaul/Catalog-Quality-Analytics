@@ -11,7 +11,8 @@ from catalogpulse.db import connect
 from catalogpulse.engine import execute_quality_run
 
 from catalogpulse.visualization import build_dashboard, export_csv
-\nfrom catalogpulse.reporting import (
+
+from catalogpulse.reporting import (
     get_category_quality,
     get_recurring_listings,
     get_run_comparison,
