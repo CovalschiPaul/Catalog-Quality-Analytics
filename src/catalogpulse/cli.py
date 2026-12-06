@@ -9,7 +9,9 @@ from rich.table import Table
 
 from catalogpulse.db import connect
 from catalogpulse.engine import execute_quality_run
-from catalogpulse.reporting import (
+
+from catalogpulse.visualization import build_dashboard, export_csv
+\nfrom catalogpulse.reporting import (
     get_category_quality,
     get_recurring_listings,
     get_run_comparison,
@@ -117,6 +119,41 @@ def report(limit: Annotated[int, typer.Option(min=1, max=100)] = 12) -> None:
             str(row[3]), str(row[4]),
         )
     print(comparison_table)
+
+
+@app.command()
+def dashboard(
+    output: Path = typer.Option(Path("catalogpulse-dashboard.html"), "--output", "-o"),
+    limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
+) -> None:
+    """Generate a self-contained offline HTML dashboard."""
+    with connect() as connection:
+        datasets = (
+            get_run_trends(connection, limit),
+            get_category_quality(connection),
+            get_recurring_listings(connection, limit=limit),
+            get_run_comparison(connection),
+        )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(build_dashboard(*datasets), encoding="utf-8")
+    print(f"[green]Dashboard written to {output}[/green]")
+
+
+@app.command()
+def export(
+    output_dir: Path = typer.Option(Path("catalogpulse-export"), "--output-dir", "-o"),
+    limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
+) -> None:
+    """Export historical report datasets to CSV files."""
+    with connect() as connection:
+        datasets = (
+            get_run_trends(connection, limit),
+            get_category_quality(connection),
+            get_recurring_listings(connection, limit=limit),
+            get_run_comparison(connection),
+        )
+    for path in export_csv(output_dir, *datasets):
+        print(f"[green]Exported {path}[/green]")
 
 
 if __name__ == "__main__":

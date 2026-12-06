@@ -79,6 +79,20 @@ Generate a terminal report after executing several quality runs:
 catalogpulse report
 ```
 
+Generate a standalone HTML dashboard with inline charts (no server required):
+
+```bash
+catalogpulse dashboard --output reports/catalogpulse.html
+```
+
+Export the report datasets for Excel or Power BI:
+
+```bash
+catalogpulse export --output-dir reports/csv
+```
+
+The dashboard is a self-contained HTML file. CSV export writes run trends, category quality, recurring listings, and run comparison datasets.
+
 Limit the trend and recurring-listing sections to a chosen number of rows:
 
 ```bash
