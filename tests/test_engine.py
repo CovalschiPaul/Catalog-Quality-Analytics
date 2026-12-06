@@ -99,23 +99,23 @@ def test_findings_resolve_and_reappear(database):
 
     first_run, _ = execute_quality_run(database, rule_codes=["REQ-ELECTRONICS-ATTRIBUTES"])
     database.execute(
-        "DELETE FROM listing_attributes WHERE listing_id = %s AND attribute_name = 'product_type'",
+        """
+        INSERT INTO listing_attributes (listing_id, attribute_name, attribute_value)
+        VALUES (%s, 'product_type', 'Bluetooth speaker')
+        """,
         (listing_id,),
     )
     resolved_run, active_count = execute_quality_run(
         database, rule_codes=["REQ-ELECTRONICS-ATTRIBUTES"]
     )
-    assert active_count == 1
+    assert active_count == 0
     resolved = [row for row in _status_rows(database, resolved_run) if row[0] == "SYN-1003"]
     assert resolved == [
         ("SYN-1003", "REQ-ELECTRONICS-ATTRIBUTES", "product_type", "resolved")
     ]
 
     database.execute(
-        """
-        INSERT INTO listing_attributes (listing_id, attribute_name, attribute_value)
-        VALUES (%s, 'product_type', 'Bluetooth speaker')
-        """,
+        "DELETE FROM listing_attributes WHERE listing_id = %s AND attribute_name = 'product_type'",
         (listing_id,),
     )
     reappeared_run, active_count = execute_quality_run(
