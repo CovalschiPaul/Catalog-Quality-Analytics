@@ -16,7 +16,7 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 def database():
     if not DATABASE_URL:
         pytest.skip("DATABASE_URL is required for PostgreSQL integration tests.")
-    with psycopg.connect(DATABASE_URL, autocommit=True) as connection:
+    with psycopg.connect(DATABASE_URL) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
         connection.execute((ROOT / "database" / "schema.sql").read_text(encoding="utf-8"))
