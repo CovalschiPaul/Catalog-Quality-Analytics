@@ -36,7 +36,6 @@ CREATE TABLE IF NOT EXISTS listing_attributes (
 
 CREATE INDEX IF NOT EXISTS idx_listings_category_status
     ON listings (category_id, status);
-
 CREATE INDEX IF NOT EXISTS idx_listing_attributes_name
     ON listing_attributes (attribute_name);
 
@@ -44,8 +43,9 @@ CREATE TABLE IF NOT EXISTS quality_rules (
     rule_code TEXT PRIMARY KEY,
     rule_name TEXT NOT NULL,
     description TEXT NOT NULL,
-    category_code TEXT,
+    category_code TEXT REFERENCES categories(category_code),
     severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+    sql_definition TEXT NOT NULL,
     is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -62,16 +62,21 @@ CREATE TABLE IF NOT EXISTS quality_runs (
 
 CREATE TABLE IF NOT EXISTS quality_findings (
     finding_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    run_id BIGINT NOT NULL REFERENCES quality_runs(run_id),
+    run_id BIGINT NOT NULL REFERENCES quality_runs(run_id) ON DELETE CASCADE,
     listing_id BIGINT NOT NULL REFERENCES listings(listing_id),
     rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
     observed_value TEXT,
     detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (run_id, listing_id, rule_code)
+    UNIQUE (run_id, listing_id, rule_code, observed_value)
 );
 
 CREATE INDEX IF NOT EXISTS idx_findings_run_rule
     ON quality_findings (run_id, rule_code);
-
 CREATE INDEX IF NOT EXISTS idx_findings_listing
     ON quality_findings (listing_id);
+CREATE INDEX IF NOT EXISTS idx_quality_rules_category_enabled
+    ON quality_rules (category_code, is_enabled);
+
+-- Upgrade databases created by the initial foundation schema.
+ALTER TABLE quality_rules ADD COLUMN IF NOT EXISTS sql_definition TEXT;
+ALTER TABLE quality_findings DROP CONSTRAINT IF EXISTS quality_findings_run_id_listing_id_rule_code_key;

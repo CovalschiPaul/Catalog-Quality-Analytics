@@ -9,6 +9,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: catalogpulse
+          POSTGRES_USER: catalogpulse
+          POSTGRES_PASSWORD: catalogpulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U catalogpulse -d catalogpulse"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://catalogpulse:catalogpulse@localhost:5432/catalogpulse
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

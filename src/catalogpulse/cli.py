@@ -7,6 +7,7 @@ from rich import print
 from rich.table import Table
 
 from catalogpulse.db import connect
+from catalogpulse.engine import execute_quality_run
 
 app = typer.Typer(help="Inspect marketplace catalog quality data.")
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,7 +20,6 @@ def check() -> None:
         row = connection.execute(
             "SELECT current_database(), current_user, version()"
         ).fetchone()
-
     table = Table(title="CatalogPulse database connection")
     table.add_column("Property")
     table.add_column("Value")
@@ -31,7 +31,7 @@ def check() -> None:
 
 @app.command()
 def init() -> None:
-    """Create the initial database schema."""
+    """Create or upgrade the database schema."""
     sql = (ROOT / "database" / "schema.sql").read_text(encoding="utf-8")
     with connect() as connection:
         connection.execute(sql)
@@ -40,11 +40,26 @@ def init() -> None:
 
 @app.command()
 def seed() -> None:
-    """Insert the small, deterministic synthetic starter dataset."""
-    sql = (ROOT / "database" / "seed.sql").read_text(encoding="utf-8")
+    """Load deterministic synthetic catalog data and SQL rule definitions."""
     with connect() as connection:
-        connection.execute(sql)
-    print("[green]Synthetic starter data loaded.[/green]")
+        connection.execute((ROOT / "database" / "seed.sql").read_text(encoding="utf-8"))
+        connection.execute((ROOT / "database" / "rules.sql").read_text(encoding="utf-8"))
+    print("[green]Synthetic listings and quality rules loaded.[/green]")
+
+
+@app.command("run")
+def run(
+    rule: list[str] = typer.Option(None, "--rule", help="Rule code to execute; repeatable."),
+    category: str = typer.Option(None, "--category", help="Limit execution to a category code."),
+) -> None:
+    """Execute all enabled rules or a selected rule/category scope."""
+    with connect() as connection:
+        run_id, finding_count = execute_quality_run(
+            connection,
+            rule_codes=rule or None,
+            category_code=category,
+        )
+    print(f"[green]Run {run_id} completed:[/green] {finding_count} finding(s).")
 
 
 if __name__ == "__main__":

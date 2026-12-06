@@ -2,33 +2,16 @@
 
 **Marketplace catalog quality analytics, built around PostgreSQL.**
 
-CatalogPulse is a portfolio project for inspecting product-catalog data, applying explicit quality rules, and turning validation results into traceable findings. It uses synthetic marketplace data and is not affiliated with or connected to Amazon or any other marketplace.
+CatalogPulse is a portfolio project for inspecting product-catalog data, applying explicit SQL quality rules, and turning validation results into traceable findings. It uses synthetic marketplace data and is not affiliated with or connected to Amazon or any other marketplace.
 
-## Project status
+## Current capabilities
 
-**Milestone 0.1 — database foundation**
-
-The repository currently contains a PostgreSQL schema, deterministic starter records, a Python CLI, local Docker configuration, and an initial CI workflow. The quality-rule execution engine is not implemented yet.
-
-## Current structure
-
-```text
-.
-├── .github/workflows/ci.yml
-├── database/
-│   ├── schema.sql
-│   └── seed.sql
-├── docs/
-│   └── architecture.md
-├── src/catalogpulse/
-│   ├── cli.py
-│   ├── config.py
-│   └── db.py
-├── tests/
-├── docker-compose.yml
-├── pyproject.toml
-└── README.md
-```
+- Category-specific required attributes for electronics, apparel, and home & kitchen.
+- Human-readable SQL definitions stored with rule metadata in PostgreSQL.
+- Full-catalogue execution, selective execution by rule code, and category-scoped execution.
+- Persisted run records and findings linked to the exact run that detected them.
+- Deterministic synthetic listings containing both compliant and intentionally incomplete records.
+- PostgreSQL integration tests in local development and GitHub Actions.
 
 ## Requirements
 
@@ -36,8 +19,6 @@ The repository currently contains a PostgreSQL schema, deterministic starter rec
 - Docker Desktop or Docker Engine with Compose
 
 ## Run locally
-
-Create a virtual environment, install dependencies, and start PostgreSQL:
 
 ```bash
 python -m venv .venv
@@ -50,13 +31,13 @@ python -m pip install -e ".[dev]"
 docker compose up -d db
 ```
 
-Copy `.env.example` to `.env`, then set `DATABASE_URL`. In PowerShell, load it for the current terminal session:
+Set the connection string in the current terminal:
 
 ```powershell
 $env:DATABASE_URL = "postgresql://catalogpulse:catalogpulse@localhost:5432/catalogpulse"
 ```
 
-Then run:
+Initialize and load the deterministic sample data and rules:
 
 ```bash
 catalogpulse check
@@ -64,24 +45,58 @@ catalogpulse init
 catalogpulse seed
 ```
 
-The `init` and `seed` commands are safe to rerun: the schema uses `IF NOT EXISTS`, and seed inserts use conflict handling.
+## Run quality checks
+
+Run every enabled rule:
+
+```bash
+catalogpulse run
+```
+
+Run only one category:
+
+```bash
+catalogpulse run --category apparel
+```
+
+Run a selected rule (repeat `--rule` to select more than one):
+
+```bash
+catalogpulse run --rule REQ-APPAREL-ATTRIBUTES
+```
+
+Each execution creates a row in `quality_runs`. Findings reference that `run_id`, the affected listing, the rule, and the missing attribute. A completed run with no findings is still persisted.
+
+## Inspect results with SQL
+
+```sql
+SELECT run_id, started_at, completed_at, status, scope
+FROM quality_runs
+ORDER BY run_id DESC;
+
+SELECT
+    f.run_id,
+    l.external_listing_id,
+    c.category_code,
+    r.rule_name,
+    f.observed_value AS missing_attribute
+FROM quality_findings AS f
+JOIN listings AS l ON l.listing_id = f.listing_id
+JOIN categories AS c ON c.category_id = l.category_id
+JOIN quality_rules AS r ON r.rule_code = f.rule_code
+ORDER BY f.run_id, l.external_listing_id;
+```
 
 ## Development checks
+
+With PostgreSQL running and `DATABASE_URL` set:
 
 ```bash
 pytest
 ruff check .
 ```
 
-## Planned capabilities
-
-- Category-aware required-attribute rules.
-- Selective execution by rule or category.
-- Run-level audit records and finding lifecycle tracking.
-- Historical attribute snapshots and change detection.
-- Reproducible performance benchmarks with query-plan evidence.
-
-These are roadmap items, not claims about the current implementation.
+The integration tests reset the `public` schema in the configured test database. Use a disposable local database, never a production or shared database.
 
 ## Data and privacy
 
