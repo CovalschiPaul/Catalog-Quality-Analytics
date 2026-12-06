@@ -15,8 +15,8 @@ def execute_quality_run(
     """Run enabled rules and return (run_id, currently_active_finding_count).
 
     Each rule is compared with its previous completed execution, not simply the
-    immediately preceding run. This prevents selective runs from resolving
-    findings for rules that were not executed.
+    immediately preceding run. Rule locks are acquired in code order before the
+    run is created, so concurrent executions cannot race or invert run history.
     """
     filters = ["is_enabled = TRUE"]
     params: list[object] = []
@@ -51,29 +51,29 @@ def execute_quality_run(
     else:
         scope = "all"
 
-    run_id = connection.execute(
-        "INSERT INTO quality_runs (scope) VALUES (%s) RETURNING run_id",
-        (scope,),
-    ).fetchone()[0]
-    connection.commit()
-
-    active_count = 0
     try:
-        for rule_code, sql_definition in rules:
-            # Serialize executions of the same rule so concurrent runs cannot
-            # both compare against the same stale predecessor.
+        # Acquire all rule locks in deterministic order before allocating the
+        # run ID. The transaction holds them until every finding is committed.
+        for rule_code, _ in rules:
             connection.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                 (rule_code,),
             )
 
+        run_id = connection.execute(
+            "INSERT INTO quality_runs (scope) VALUES (%s) RETURNING run_id",
+            (scope,),
+        ).fetchone()[0]
+
+        active_count = 0
+        for rule_code, sql_definition in rules:
             previous_run = connection.execute(
                 """
                 SELECT rr.run_id
                 FROM quality_run_rules AS rr
                 JOIN quality_runs AS qr ON qr.run_id = rr.run_id
                 WHERE rr.rule_code = %s
-                  AND rr.run_id <> %s
+                  AND rr.run_id < %s
                   AND qr.status = 'completed'
                 ORDER BY rr.run_id DESC
                 LIMIT 1
@@ -148,11 +148,10 @@ def execute_quality_run(
         connection.rollback()
         connection.execute(
             """
-            UPDATE quality_runs
-            SET status = 'failed', completed_at = now(), error_message = %s
-            WHERE run_id = %s
+            INSERT INTO quality_runs (scope, status, completed_at, error_message)
+            VALUES (%s, 'failed', now(), %s)
             """,
-            (str(exc)[:2000], run_id),
+            (scope, str(exc)[:2000]),
         )
         connection.commit()
         raise
