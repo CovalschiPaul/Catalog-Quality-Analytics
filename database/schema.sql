@@ -1,0 +1,77 @@
+CREATE TABLE IF NOT EXISTS marketplaces (
+    marketplace_id TEXT PRIMARY KEY,
+    marketplace_name TEXT NOT NULL,
+    country_code CHAR(2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    category_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    category_code TEXT NOT NULL UNIQUE,
+    category_name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS listings (
+    listing_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    marketplace_id TEXT NOT NULL REFERENCES marketplaces(marketplace_id),
+    external_listing_id TEXT NOT NULL,
+    category_id BIGINT NOT NULL REFERENCES categories(category_id),
+    title TEXT,
+    brand TEXT,
+    price NUMERIC(12, 2),
+    currency CHAR(3),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive', 'suppressed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (marketplace_id, external_listing_id)
+);
+
+CREATE TABLE IF NOT EXISTS listing_attributes (
+    listing_id BIGINT NOT NULL REFERENCES listings(listing_id) ON DELETE CASCADE,
+    attribute_name TEXT NOT NULL,
+    attribute_value TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (listing_id, attribute_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_listings_category_status
+    ON listings (category_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_listing_attributes_name
+    ON listing_attributes (attribute_name);
+
+CREATE TABLE IF NOT EXISTS quality_rules (
+    rule_code TEXT PRIMARY KEY,
+    rule_name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category_code TEXT,
+    severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS quality_runs (
+    run_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at TIMESTAMPTZ,
+    status TEXT NOT NULL DEFAULT 'running'
+        CHECK (status IN ('running', 'completed', 'failed')),
+    scope TEXT NOT NULL DEFAULT 'all',
+    error_message TEXT
+);
+
+CREATE TABLE IF NOT EXISTS quality_findings (
+    finding_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id BIGINT NOT NULL REFERENCES quality_runs(run_id),
+    listing_id BIGINT NOT NULL REFERENCES listings(listing_id),
+    rule_code TEXT NOT NULL REFERENCES quality_rules(rule_code),
+    observed_value TEXT,
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (run_id, listing_id, rule_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_findings_run_rule
+    ON quality_findings (run_id, rule_code);
+
+CREATE INDEX IF NOT EXISTS idx_findings_listing
+    ON quality_findings (listing_id);
