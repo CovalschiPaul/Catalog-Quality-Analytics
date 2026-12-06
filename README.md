@@ -13,7 +13,10 @@ CatalogPulse is a portfolio project for inspecting product-catalog data, applyin
 - Finding lifecycle events: new, continuing, resolved, and reappearing.
 - Per-run rule execution records, so skipped rules are never incorrectly marked resolved.
 - Per-rule transaction advisory locks to serialize concurrent comparisons.
-- Deterministic synthetic listings containing both compliant and intentionally incomplete records.
+- Historical run trends with active and resolved finding counts.
+- Category quality scores based on the share of active listings without current findings.
+- Recurring listing detection across multiple executions.
+- Run-to-run comparisons with execution scope shown alongside the metrics.
 - PostgreSQL integration tests in local development and GitHub Actions.
 
 ## Requirements
@@ -26,7 +29,7 @@ CatalogPulse is a portfolio project for inspecting product-catalog data, applyin
 ```bash
 python -m venv .venv
 # Windows PowerShell:
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 # macOS / Linux:
 # source .venv/bin/activate
 
@@ -68,7 +71,32 @@ Run a selected rule (repeat `--rule` to select more than one):
 catalogpulse run --rule REQ-APPAREL-ATTRIBUTES
 ```
 
-Every execution creates a row in `quality_runs`. The `quality_run_rules` table records which rules actually ran. Findings reference the run, affected listing, rule, missing attribute, and lifecycle status.
+## Historical analytics
+
+Generate a terminal report after executing several quality runs:
+
+```bash
+catalogpulse report
+```
+
+Limit the trend and recurring-listing sections to a chosen number of rows:
+
+```bash
+catalogpulse report --limit 6
+```
+
+The report contains four views:
+
+1. **Run trends** — active findings and newly resolved findings for each completed run.
+2. **Category quality** — percentage of active listings without current findings. The calculation uses the latest completed execution for each enabled rule, so selective runs do not make unexecuted categories appear healthy.
+3. **Recurring listings** — listings that remain affected in the latest rule execution and have appeared in findings in at least two executions.
+4. **Run comparison** — the two latest completed runs, including their scopes. Comparisons are run-scoped; if the two runs used different scopes, the counts should not be interpreted as a like-for-like benchmark.
+
+The category score is intentionally simple and auditable:
+
+`100 × (active listings − affected active listings) / active listings`
+
+A listing is considered affected once per category even if it has multiple missing attributes. The score is a catalogue coverage indicator, not a weighted business or revenue score. Categories without an executed quality rule are omitted rather than assigned an assumed score.
 
 ## Finding lifecycle
 

@@ -9,6 +9,12 @@ from rich.table import Table
 
 from catalogpulse.db import connect
 from catalogpulse.engine import execute_quality_run
+from catalogpulse.reporting import (
+    get_category_quality,
+    get_recurring_listings,
+    get_run_comparison,
+    get_run_trends,
+)
 
 app = typer.Typer(help="Inspect marketplace catalog quality data.")
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,8 +56,12 @@ def seed() -> None:
 
 @app.command("run")
 def run(
-    rule: Annotated[list[str] | None, typer.Option("--rule", help="Rule code to execute; repeatable.")] = None,
-    category: Annotated[str | None, typer.Option("--category", help="Limit execution to a category code.")] = None,
+    rule: Annotated[
+        list[str] | None, typer.Option("--rule", help="Rule code to execute; repeatable.")
+    ] = None,
+    category: Annotated[
+        str | None, typer.Option("--category", help="Limit execution to a category code.")
+    ] = None,
 ) -> None:
     """Execute all enabled rules or a selected rule/category scope."""
     with connect() as connection:
@@ -61,6 +71,52 @@ def run(
             category_code=category,
         )
     print(f"[green]Run {run_id} completed:[/green] {finding_count} finding(s).")
+
+
+@app.command()
+def report(limit: Annotated[int, typer.Option(min=1, max=100)] = 12) -> None:
+    """Display historical trends, category scores, recurring listings and run comparison."""
+    with connect() as connection:
+        trends = get_run_trends(connection, limit)
+        categories = get_category_quality(connection)
+        recurring = get_recurring_listings(connection, limit=limit)
+        comparison = get_run_comparison(connection)
+
+    trend_table = Table(title="Recent quality run trend")
+    for heading in ("Run", "Started", "Scope", "Active", "Resolved"):
+        trend_table.add_column(heading)
+    for row in trends:
+        trend_table.add_row(
+            str(row[0]), row[1].strftime("%Y-%m-%d %H:%M"), row[2],
+            str(row[3]), str(row[4]),
+        )
+    print(trend_table)
+
+    category_table = Table(title="Category quality (latest execution per rule)")
+    for heading in ("Category", "Active listings", "Affected", "Quality score"):
+        category_table.add_column(heading)
+    for row in categories:
+        category_table.add_row(row[1], str(row[2]), str(row[3]), f"{row[4]}%")
+    print(category_table)
+
+    recurring_table = Table(title="Recurring problem listings (active now, observed 2+ runs)")
+    for heading in ("Listing", "Category", "Rules", "Active findings", "Runs observed"):
+        recurring_table.add_column(heading)
+    for row in recurring:
+        recurring_table.add_row(row[0], row[1], row[2], str(row[3]), str(row[4]))
+    if not recurring:
+        recurring_table.add_row("—", "No recurring listings", "—", "—", "—")
+    print(recurring_table)
+
+    comparison_table = Table(title="Latest completed run comparison")
+    for heading in ("Run", "Started", "Scope", "Active", "Resolved"):
+        comparison_table.add_column(heading)
+    for row in comparison:
+        comparison_table.add_row(
+            str(row[0]), row[1].strftime("%Y-%m-%d %H:%M"), row[2],
+            str(row[3]), str(row[4]),
+        )
+    print(comparison_table)
 
 
 if __name__ == "__main__":
