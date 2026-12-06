@@ -59,7 +59,7 @@ def execute_quality_run(
         for rule_code, sql_definition in rules:
             rows = connection.execute(sql_definition).fetchall()
             if rows:
-                connection.executemany(
+                connection.cursor().executemany(
                     """
                     INSERT INTO quality_findings
                         (run_id, listing_id, rule_code, observed_value)
