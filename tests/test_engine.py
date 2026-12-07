@@ -4,6 +4,7 @@ import pytest
 
 from catalogpulse.engine import execute_quality_run
 
+
 def _status_rows(connection, run_id):
     return connection.execute(
         """
