@@ -28,15 +28,15 @@ def test_category_quality_uses_latest_execution_per_rule(database):
     scores = get_category_quality(database)
 
     assert [(row[0], row[2], row[3], float(row[4])) for row in scores] == [
-        ("electronics", 3, 1, 66.7),
-        ("apparel", 2, 1, 50.0),
-        ("home", 2, 1, 50.0),
+        ("electronics", 5, 1, 80.0),
+        ("apparel", 5, 1, 80.0),
+        ("home", 5, 1, 80.0),
     ] or {
         row[0]: (row[2], row[3], float(row[4])) for row in scores
     } == {
-        "electronics": (3, 1, 66.7),
-        "apparel": (2, 1, 50.0),
-        "home": (2, 1, 50.0),
+        "electronics": (5, 1, 80.0),
+        "apparel": (5, 1, 80.0),
+        "home": (5, 1, 80.0),
     }
 
 

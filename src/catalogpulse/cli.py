@@ -8,16 +8,15 @@ from rich import print
 from rich.table import Table
 
 from catalogpulse.db import connect
+from catalogpulse.demo import run_demo
 from catalogpulse.engine import execute_quality_run
-
-from catalogpulse.visualization import build_dashboard, export_csv
-
 from catalogpulse.reporting import (
     get_category_quality,
     get_recurring_listings,
     get_run_comparison,
     get_run_trends,
 )
+from catalogpulse.visualization import build_dashboard, export_csv
 
 app = typer.Typer(help="Inspect marketplace catalog quality data.")
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,9 +121,34 @@ def report(limit: Annotated[int, typer.Option(min=1, max=100)] = 12) -> None:
     print(comparison_table)
 
 
+
+@app.command()
+def demo(
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Reset existing quality run history without prompting.")
+    ] = False,
+) -> None:
+    """Reset run history and create a seven-run synthetic improvement scenario."""
+    if not yes:
+        typer.confirm(
+            "This deletes existing quality run history and recreates the synthetic demo. Continue?",
+            abort=True,
+        )
+    with connect() as connection:
+        results = run_demo(connection)
+    table = Table(title="CatalogPulse demonstration run history")
+    table.add_column("Run")
+    table.add_column("Scenario")
+    table.add_column("Active findings", justify="right")
+    for run_id, label, active_count in results:
+        table.add_row(str(run_id), label, str(active_count))
+    print(table)
+    print("[green]Demo data ready. Generate the dashboard with catalogpulse dashboard.[/green]")
+
+
 @app.command()
 def dashboard(
-    output: Path = typer.Option(Path("catalogpulse-dashboard.html"), "--output", "-o"),
+    output: Annotated[Path, typer.Option("--output", "-o")] = Path("catalogpulse-dashboard.html"),
     limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
 ) -> None:
     """Generate a self-contained offline HTML dashboard."""
@@ -142,7 +166,7 @@ def dashboard(
 
 @app.command()
 def export(
-    output_dir: Path = typer.Option(Path("catalogpulse-export"), "--output-dir", "-o"),
+    output_dir: Annotated[Path, typer.Option("--output-dir", "-o")] = Path("catalogpulse-export"),
     limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
 ) -> None:
     """Export historical report datasets to CSV files."""

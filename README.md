@@ -6,7 +6,7 @@ CatalogPulse is a portfolio project for inspecting product-catalog data, applyin
 
 ## Current capabilities
 
-- Category-specific required attributes for electronics, apparel, and home & kitchen.
+- Category-specific required attributes for electronics, apparel, and home & kitchen across 15 synthetic listings.
 - Human-readable SQL definitions stored with rule metadata in PostgreSQL.
 - Full-catalogue execution, selective execution by rule code, and category-scoped execution.
 - Persisted run records and findings linked to the exact run that detected them.
@@ -51,6 +51,14 @@ catalogpulse init
 catalogpulse seed
 ```
 
+Run the seven-step portfolio scenario (this resets existing quality run history):
+
+```bash
+catalogpulse demo --yes
+```
+
+The deterministic scenario demonstrates an initial quality gap, electronics recovery and reappearance, apparel regression and recovery, and a final home-category recovery with one recurring issue deliberately left active.
+
 ## Run quality checks
 
 Run every enabled rule:
@@ -73,7 +81,7 @@ catalogpulse run --rule REQ-APPAREL-ATTRIBUTES
 
 ## Historical analytics
 
-Generate a terminal report after executing several quality runs:
+Generate a terminal report after executing several quality runs. For a populated example, run catalogpulse demo --yes first:
 
 ```bash
 catalogpulse report

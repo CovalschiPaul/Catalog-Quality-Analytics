@@ -1,13 +1,13 @@
 """Tests for offline dashboard and CSV rendering."""
 
 import csv
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from catalogpulse.visualization import build_dashboard, export_csv
 
 
 def _datasets():
-    stamp = datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)
+    stamp = datetime(2026, 12, 6, 18, 0, tzinfo=UTC)
     trends = [(2, stamp, "all", 2, 1), (1, stamp, "all", 3, 0)]
     categories = [("apparel", "Apparel", 2, 1, 50.0)]
     recurring = [("SYN-2002", "Apparel", "REQ-APPAREL", 1, 2)]
