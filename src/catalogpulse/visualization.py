@@ -2,8 +2,8 @@
 
 import csv
 from html import escape
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 
 def _bar_chart(title: str, labels: list[str], values: list[float], suffix: str = "") -> str:
