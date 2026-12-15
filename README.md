@@ -157,6 +157,22 @@ FROM quality_runs
 ORDER BY run_id DESC;
 ```
 
+## Performance benchmarks
+
+Run reproducible 10k, 100k and 1M synthetic-listing benchmarks against an isolated temporary schema in the configured PostgreSQL database:
+
+```bash
+python scripts/benchmark.py --confirm
+```
+
+Capture query plans as well:
+
+```bash
+python scripts/benchmark.py --confirm --sizes 10000 100000 --explain
+```
+
+The script creates and drops a uniquely named benchmark schema; it does not modify the normal public schema. Use a disposable local database because the 1M case can consume substantial CPU, memory and disk. The generated Markdown report records environment details, row counts, active findings, elapsed execution time and relation size. Do not publish results without rerunning them on the machine you describe.
+
 ## Development checks
 
 With PostgreSQL running and `DATABASE_URL` set:
