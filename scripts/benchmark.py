@@ -76,7 +76,7 @@ def benchmark_size(size: int, explain: bool = False) -> dict[str, object]:
                   ON required.category_code = category.category_code
                 WHERE listing.external_listing_id LIKE 'BENCH-%'
                   AND substring(listing.external_listing_id FROM 7)::integer
-                      %% required.missing_every <> 0
+                      % required.missing_every <> 0
                 """
             )
             connection.execute("ANALYZE listings")
