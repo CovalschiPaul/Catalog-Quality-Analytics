@@ -135,7 +135,7 @@ def main() -> int:
         "--sizes",
         nargs="+",
         type=int,
-        default=[10_000, 100_000, 1_000_000],
+        default=[10_000, 100_000],
         help="Synthetic listing counts to benchmark (maximum 1,000,000 each).",
     )
     parser.add_argument(
