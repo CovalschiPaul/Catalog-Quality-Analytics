@@ -1,8 +1,8 @@
 """Offline HTML dashboard and CSV exports for historical reports."""
 
 import csv
-from html import escape
 from collections.abc import Iterable
+from html import escape
 from pathlib import Path
 
 
