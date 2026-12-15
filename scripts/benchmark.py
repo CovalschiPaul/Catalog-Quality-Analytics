@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
-from pathlib import Path
 import platform
 import sys
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 from psycopg import sql
@@ -169,7 +169,7 @@ def main() -> int:
     lines = [
         "# CatalogPulse benchmark results",
         "",
-        f"- Generated: {datetime.now(timezone.utc).isoformat()}",
+        f"- Generated: {datetime.now(UTC).isoformat()}",
         f"- Python: {sys.version.split()[0]}",
         f"- Platform: {platform.platform()}",
         "- Database: isolated temporary PostgreSQL schema per benchmark size",
